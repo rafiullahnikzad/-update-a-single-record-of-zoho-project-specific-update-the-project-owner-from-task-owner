@@ -1,0 +1,105 @@
+//
+//below code to update a single record of zoho project specific update the project owner from task owner
+portals_url = "https://projectsapi.zoho.com/restapi/portals/";
+portals_response = invokeurl
+[
+    url: portals_url
+    type: GET
+    connection: "zoho_projects"
+];
+
+portal_id = "";
+if(portals_response.get("portals") != null && portals_response.get("portals").size() > 0)
+{
+    portal_id = portals_response.get("portals").get(0).get("id");
+    info "Portal ID: " + portal_id;
+}
+
+// Get all tasks for the specified project
+tasks_url = "https://projectsapi.zoho.com/restapi/portal/" + portal_id + "/projects/" + project_id + "/tasks/";
+tasks_response = invokeurl
+[
+    url: tasks_url
+    type: GET
+    connection: "zoho_projects"
+];
+
+info "=== PROJECT TASKS ===";
+
+if(tasks_response.get("tasks") != null && tasks_response.get("tasks").size() > 0)
+{
+    task = tasks_response.get("tasks").get(0);
+    info "Task Name: " + task.get("name");
+    
+    // Get the first owner from task details
+    if(task.get("details") != null && task.get("details").get("owners") != null)
+    {
+        owners_list = task.get("details").get("owners");
+        
+        if(owners_list.size() > 0)
+        {
+            first_owner = owners_list.get(0);
+            owner_zpuid = first_owner.get("zpuid");
+            owner_name = first_owner.get("full_name");
+            owner_email = first_owner.get("email");
+            owner_id = first_owner.get("id");
+            
+            info "=== FIRST OWNER DETAILS ===";
+            info "Owner ID: " + owner_id;
+            info "Owner ZPUID: " + owner_zpuid;
+            info "Owner Name: " + owner_name;
+            info "Owner Email: " + owner_email;
+            
+            // Update project owner using URL parameter
+            update_url = "https://projectsapi.zoho.com/restapi/portal/" + portal_id + "/projects/" + project_id + "/?owner=" + owner_id;
+            
+            update_response = invokeurl
+            [
+                url: update_url
+                type: POST
+                connection: "zoho_projects"
+            ];
+            
+            info "=== UPDATE RESPONSE (owner) ===";
+            info update_response;
+            
+            // If first attempt fails, try with zpuid
+            if(update_response.get("error") != null)
+            {
+                info "Trying with ZPUID...";
+                update_url2 = "https://projectsapi.zoho.com/restapi/portal/" + portal_id + "/projects/" + project_id + "/?owner=" + owner_zpuid;
+                
+                update_response2 = invokeurl
+                [
+                    url: update_url2
+                    type: POST
+                    connection: "zoho_projects"
+                ];
+                
+                info "=== UPDATE RESPONSE (zpuid) ===";
+                info update_response2;
+            }
+            
+            if(update_response.get("projects") != null)
+            {
+                updated_project = update_response.get("projects").get(0);
+                info "Project Updated Successfully!";
+                info "New Owner Name: " + updated_project.get("owner_name");
+            }
+        }
+        else
+        {
+            info "No owners found in task.";
+        }
+    }
+    else
+    {
+        info "No owner details available in task.";
+    }
+}
+else
+{
+    info "No tasks found for this project.";
+}
+
+return "success";
